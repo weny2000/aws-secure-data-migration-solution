@@ -1,0 +1,5 @@
+# Lambda deployment dependencies for DMS Controller
+# Note: boto3 and botocore are already available in the Lambda runtime environment
+# but we include them here for local testing and to pin versions
+
+boto3>=1.34.0

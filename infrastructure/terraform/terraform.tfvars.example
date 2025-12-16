@@ -1,0 +1,95 @@
+# Example Terraform variables file
+# Copy this file to terraform.tfvars and update with your actual values
+
+# ============================================================================
+# GENERAL CONFIGURATION
+# ============================================================================
+
+aws_region  = "us-east-1"
+environment = "production"
+
+# ============================================================================
+# NETWORKING CONFIGURATION
+# ============================================================================
+
+vpc_cidr            = "10.0.0.0/16"
+public_subnet_cidr  = "10.0.1.0/24"
+private_subnet_cidr = "10.0.2.0/24"
+availability_zone   = "us-east-1a"
+
+# VPN Configuration
+customer_gateway_ip      = "203.0.113.10"  # Replace with your on-premises public IP
+customer_gateway_bgp_asn = 65000
+onprem_cidr              = "192.168.0.0/16"  # Replace with your on-premises network CIDR
+
+# ============================================================================
+# SOURCE DATABASE CONFIGURATION (On-Premises)
+# ============================================================================
+
+source_db_engine   = "postgres"  # Options: postgres, mysql, oracle, sqlserver
+source_db_host     = "db.onprem.example.com"
+source_db_port     = 5432
+source_db_name     = "production_db"
+source_db_username = "dms_user"
+source_db_password = "REPLACE_WITH_SECURE_PASSWORD"  # Use AWS Secrets Manager in production
+
+# ============================================================================
+# TARGET DATABASE CONFIGURATION (AWS RDS/Aurora)
+# ============================================================================
+
+target_db_engine   = "postgres"  # Options: postgres, mysql, aurora-postgresql, aurora-mysql
+target_db_host     = "mydb.cluster-abc123.us-east-1.rds.amazonaws.com"
+target_db_port     = 5432
+target_db_name     = "production_db"
+target_db_username = "admin"
+target_db_password = "REPLACE_WITH_SECURE_PASSWORD"  # Use AWS Secrets Manager in production
+
+# ============================================================================
+# DMS CONFIGURATION
+# ============================================================================
+
+dms_instance_class    = "dms.r5.large"  # Options: dms.t3.medium, dms.r5.large, dms.r5.xlarge
+dms_allocated_storage = 200             # Storage in GB
+dms_engine_version    = "3.5.2"
+
+# Table mappings - customize to replicate specific schemas/tables
+dms_table_mappings = <<EOF
+{
+  "rules": [
+    {
+      "rule-type": "selection",
+      "rule-id": "1",
+      "rule-name": "include-all-tables",
+      "object-locator": {
+        "schema-name": "public",
+        "table-name": "%"
+      },
+      "rule-action": "include"
+    }
+  ]
+}
+EOF
+
+# ============================================================================
+# MONITORING AND ALERTING CONFIGURATION
+# ============================================================================
+
+# CloudWatch Alarm Thresholds
+high_load_threshold = 140  # Number of active connections to trigger DMS stop
+low_load_threshold  = 50   # Number of active connections to trigger DMS start
+
+# Alarm Evaluation Settings
+high_load_evaluation_periods = 2  # Consecutive periods before triggering (2 x 60s = 2 minutes)
+low_load_evaluation_periods  = 3  # Consecutive periods before triggering (3 x 60s = 3 minutes)
+alarm_period                 = 60 # Evaluation period in seconds
+
+# Admin Notifications
+admin_email = "dba-team@example.com"  # Email for critical alerts
+
+# ============================================================================
+# LAMBDA CONFIGURATION
+# ============================================================================
+
+lambda_runtime     = "python3.11"
+lambda_timeout     = 60   # Timeout in seconds
+lambda_memory_size = 256  # Memory in MB

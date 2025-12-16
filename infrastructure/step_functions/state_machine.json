@@ -1,0 +1,70 @@
+{
+  "Comment": "DMS Task Control with Retry Logic - Orchestrates DMS replication task start/stop operations based on source database load with automatic retry and admin notification on failure",
+  "StartAt": "InvokeDMSController",
+  "States": {
+    "InvokeDMSController": {
+      "Type": "Task",
+      "Comment": "Invokes the DMS Controller Lambda function to start or stop the DMS replication task based on the action parameter from CloudWatch alarm",
+      "Resource": "${DMSControllerLambdaArn}",
+      "TimeoutSeconds": 300,
+      "Retry": [
+        {
+          "Comment": "Retry transient DMS API errors with exponential backoff - these errors occur when the task is in a transitional state",
+          "ErrorEquals": [
+            "InvalidResourceStateException",
+            "ResourceInUseException"
+          ],
+          "IntervalSeconds": 10,
+          "MaxAttempts": 3,
+          "BackoffRate": 2.0
+        }
+      ],
+      "Catch": [
+        {
+          "Comment": "Catch all errors after retry exhaustion and transition to admin notification",
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.error",
+          "Next": "NotifyAdmin"
+        }
+      ],
+      "ResultPath": "$.controllerResult",
+      "Next": "OperationSuccess"
+    },
+    "OperationSuccess": {
+      "Type": "Succeed",
+      "Comment": "DMS control operation completed successfully"
+    },
+    "NotifyAdmin": {
+      "Type": "Task",
+      "Comment": "Publishes critical alert to Admin Alert SNS Topic when DMS control operation fails after all retry attempts",
+      "Resource": "arn:aws:states:::sns:publish",
+      "Parameters": {
+        "TopicArn": "${AdminAlertSNSTopicArn}",
+        "Subject": "CRITICAL: DMS Control Operation Failed",
+        "Message": {
+          "severity": "CRITICAL",
+          "component": "DMS-Controller",
+          "operation.$": "$.action",
+          "source.$": "$.source",
+          "alarmName.$": "$.alarmName",
+          "errorType.$": "$.error.Error",
+          "errorMessage.$": "$.error.Cause",
+          "timestamp.$": "$$.State.EnteredTime",
+          "executionArn.$": "$$.Execution.Id",
+          "stateMachineArn.$": "$$.StateMachine.Id",
+          "recommendedAction": "Check DMS console for task state and CloudWatch logs for detailed error information. Manual intervention may be required to resolve the issue."
+        }
+      },
+      "ResultPath": "$.notificationResult",
+      "Next": "OperationFailed"
+    },
+    "OperationFailed": {
+      "Type": "Fail",
+      "Comment": "DMS control operation failed after all retry attempts and admin has been notified",
+      "Cause": "DMS control operation failed after exhausting all retry attempts",
+      "Error": "DMSControlOperationFailed"
+    }
+  }
+}

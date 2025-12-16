@@ -1,0 +1,13 @@
+# Development dependencies
+
+-r requirements.txt
+
+# Code quality
+black>=23.12.0
+flake8>=7.0.0
+mypy>=1.8.0
+pylint>=3.0.0
+
+# Additional testing tools
+pytest-mock>=3.12.0
+pytest-asyncio>=0.23.0
